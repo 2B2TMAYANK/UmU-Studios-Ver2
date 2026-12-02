@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<section class="hero">
+  <div class="text">
+    <div class="muted">Welcome to</div>
+    <h1>Meet UmuStudios</h1>
+    <p class="muted" style="font-size:18px;margin:16px 0 28px">A home for original novels and fan fiction. Read for free, keep a library of the stories you follow, and publish your own chapters.</p>
+    <div class="row"><a class="btn primary" href="/browse.html">Start reading</a><a class="btn" href="/write.html">Write a story</a></div>
+  </div>
+  <div class="pic" role="img" aria-label="UmuStudios avatar" style="background-image:url('/assets/avatar.jpg')"></div>
+</section>
+<main>
+  <section><div class="row between"><h2>Novels</h2><a class="accent" href="/browse.html?type=ORIGINAL">See all</a></div><div class="grid" id="novels"></div></section>
+  <section><h2>Genres</h2><div class="row" id="genres" style="gap:8px"></div></section>
+  <section><div class="row between"><h2>Fan fiction</h2><a class="accent" href="/browse.html?type=FANFIC">See all</a></div><div class="grid" id="fanfic"></div></section>
+</main>
+<script src="/app.js"></script>
+<script>
+renderHeader('');
+function fill(id, list, none) {
+  $(id).innerHTML = list.length ? list.map((s) => storyCard(s)).join('') : `<p class="muted">${none}</p>`;
+}
+(async () => {
+  try {
+    const [stories, genres] = await Promise.all([api('/stories'), api('/genres')]);
+    fill('novels', stories.filter((s) => s.type === 'ORIGINAL').slice(0, 8), 'No novels yet.');
+    fill('fanfic', stories.filter((s) => s.type === 'FANFIC').slice(0, 8), 'No fan fiction yet.');
+    $('genres').innerHTML = genres.map((g) => `<a class="chip" href="/browse.html?genre=${encodeURIComponent(g.name)}">${esc(g.name)}</a>`).join('');
+  } catch (e) {
+    $('novels').innerHTML = `<p class="error">${esc(e.message)}</p>`;
+  }
+})();
+</script>
+</body>
+</html>

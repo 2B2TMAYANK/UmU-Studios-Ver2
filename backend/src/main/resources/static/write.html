@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Write · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main id="page"></main>
+<script src="/app.js"></script>
+<script>
+/** Writer pages: must be signed in as a writer. */
+function requireWriter() {
+  if (!requireLogin()) return false;
+  if (!isWriter()) {
+    $('page').innerHTML = '<div class="empty"><div class="big">Only writer accounts can publish</div><p class="muted">Your account is a reader account.</p><a class="btn primary" href="/">Back to home</a></div>';
+    return false;
+  }
+  return true;
+}
+
+renderHeader('create');
+let status = 'DRAFT';
+async function load() {
+  if (!requireWriter()) return;
+  const [stats, chapters] = await Promise.all([api('/write/stats'), api('/write/chapters?status=' + status)]);
+  const t = stats.totals;
+  $('page').innerHTML = `
+  <div class="row between" style="margin-bottom:28px"><h1>Writer dashboard</h1><a class="btn primary" href="/newstory.html">+ New story</a></div>
+  <section class="panel stats" style="padding:20px 24px"><div><div class="k">Stories</div><div class="v">${t.stories}</div></div><div><div class="k">Published chapters</div><div class="v">${t.publishedChapters}</div></div><div><div class="k">Views</div><div class="v">${t.views}</div></div><div><div class="k">In libraries</div><div class="v">${t.inLibraries}</div></div></section>
+  <section><h2>Your stories</h2>${stats.stories.length ? `<div class="panel">${stats.stories.map((s) => `<div class="list-row" style="flex-wrap:wrap">
+      <a href="/book.html?id=${s.id}" style="flex:1 1 220px;min-width:0"><div style="font-weight:600">${esc(s.title)}</div><div class="muted" style="font-size:14px">${s.publishedChapters} published · ${s.draftChapters} drafts · ${s.views} views · ${s.inLibraries} in libraries</div></a>
+      <a class="btn small" href="/newstory.html?id=${s.id}">Edit</a><a class="btn small" href="/editor.html?story=${s.id}">+ Chapter</a></div>`).join('')}</div>`
+    : '<div class="empty"><div class="big">No stories yet</div><p class="muted">Create your first story, then write its chapters.</p><a class="btn primary" href="/newstory.html">Create a story</a></div>'}</section>
+  <section><div class="tabs" id="tabs"><button class="tab ${status === 'DRAFT' ? 'on' : ''}" data-s="DRAFT">Drafts</button><button class="tab ${status === 'PUBLISHED' ? 'on' : ''}" data-s="PUBLISHED">Published</button></div>
+    ${chapters.length ? `<div class="panel">${chapters.map((c) => `<a class="list-row" style="justify-content:space-between" href="/editor.html?id=${c.id}"><span>${esc(c.storyTitle)} · Chapter ${c.number}: ${esc(c.title)}</span><span class="muted" style="font-size:14px">Edited ${date(c.updatedAt)}</span></a>`).join('')}</div>` : '<p class="muted">Nothing here.</p>'}</section>`;
+  $('tabs').onclick = (e) => { if (e.target.dataset.s) { status = e.target.dataset.s; load(); } };
+}
+load().catch((e) => { $('page').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

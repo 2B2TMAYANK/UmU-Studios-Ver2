@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Author · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main class="narrow" style="max-width:880px;padding:32px 24px 0" id="page"><p class="muted">Loading…</p></main>
+<script src="/app.js"></script>
+<script>
+renderHeader('');
+const aid = param('id');
+let tab = 'ORIGINAL', works = [];
+(async () => {
+  const [p, stories] = await Promise.all([api('/authors/' + aid), api('/stories?authorId=' + aid)]);
+  works = stories; document.title = p.author.name + ' · UmuStudios';
+  $('page').innerHTML = `
+    <section class="panel row" style="padding:24px;gap:24px;border-radius:16px">
+      <div class="avatar" aria-hidden="true">${esc(p.author.name.charAt(0).toUpperCase())}</div>
+      <div style="flex:1 1 200px;min-width:0"><h1 style="font-size:30px">${esc(p.author.name)}</h1><div class="muted">@${esc(p.author.handle)} · joined ${date(p.joinedAt)}</div>${p.bio ? `<p style="margin:8px 0 0">${esc(p.bio)}</p>` : ''}</div>
+      <div class="stats"><div><div class="k">Stories</div><div class="v">${p.totals.stories}</div></div><div><div class="k">Chapters</div><div class="v">${p.totals.publishedChapters}</div></div><div><div class="k">Views</div><div class="v">${p.totals.views}</div></div></div>
+    </section>
+    <section><div class="tabs" id="tabs"><button class="tab on" data-t="ORIGINAL">Original work</button><button class="tab" data-t="FANFIC">Fan fiction</button></div><div id="works"></div></section>`;
+  $('tabs').onclick = (e) => { if (!e.target.dataset.t) return; tab = e.target.dataset.t; [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); drawWorks(); };
+  drawWorks();
+})().catch((e) => { $('page').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+
+function drawWorks() {
+  const list = works.filter((s) => s.type === tab);
+  $('works').innerHTML = list.length ? list.map((s) => {
+    const cover = s.coverUrl ? ` style="background-image:url('${esc(s.coverUrl)}')"` : '';
+    return `<a class="row" style="align-items:flex-start;gap:20px;padding:20px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap" href="/book.html?id=${s.id}">
+      <div class="cover" style="width:120px;flex:none"${cover}>${s.coverUrl ? '' : 'Cover'}</div>
+      <div style="min-width:0"><div style="font-size:20px;font-weight:600">${esc(s.title)}</div><div class="muted" style="margin:4px 0 8px">${s.fandom ? esc(s.fandom) + ' · ' : ''}${s.views} views</div>
+      <p style="margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(s.synopsis)}</p></div></a>`;
+  }).join('') : '<p class="muted" style="padding-top:20px">Nothing here yet.</p>';
+}
+</script>
+</body>
+</html>

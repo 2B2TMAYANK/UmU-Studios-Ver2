@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main style="max-width:480px;padding:56px 24px 0">
+<section class="panel" style="border-radius:16px;padding:32px 28px">
+  <h1 style="font-size:32px;margin-bottom:20px">Welcome to UmuStudios</h1>
+  <div class="tabs" role="tablist" style="margin-bottom:24px"><button class="tab on" style="flex:1" id="tab-in" type="button">Sign in</button><button class="tab" style="flex:1" id="tab-up" type="button">Create account</button></div>
+  <form id="form" class="col" style="gap:20px" novalidate>
+    <div id="up-fields" class="col hidden" style="gap:20px">
+      <div><label class="lbl" for="name">Name</label><input id="name" type="text" autocomplete="name"></div>
+      <div><label class="lbl" for="handle">Handle</label><input id="handle" type="text" autocomplete="username" placeholder="your_handle"><div class="hint">3 to 30 letters, numbers or underscores. Shown as @your_handle.</div></div>
+    </div>
+    <div><label class="lbl" for="email">Email</label><input id="email" type="email" autocomplete="email"></div>
+    <div><label class="lbl" for="password">Password</label><input id="password" type="password" autocomplete="current-password"><div class="hint hidden" id="pass-hint">At least 8 characters.</div></div>
+    <div class="error hidden" id="error" role="alert"></div>
+    <button class="btn primary" id="submit" type="submit">Sign in</button>
+  </form>
+</section></main>
+<script src="/app.js"></script>
+<script>
+renderHeader('');
+let signup = false;
+function mode(up) {
+  signup = up; clearError('error');
+  $('tab-in').classList.toggle('on', !up); $('tab-up').classList.toggle('on', up);
+  $('up-fields').classList.toggle('hidden', !up); $('pass-hint').classList.toggle('hidden', !up);
+  $('submit').textContent = up ? 'Create account' : 'Sign in';
+}
+$('tab-in').onclick = () => mode(false);
+$('tab-up').onclick = () => mode(true);
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); clearError('error');
+  try {
+    const email = $('email').value.trim(), password = $('password').value;
+    if (!email || !password) throw new Error('Fill in every field.');
+    const body = { email, password };
+    if (signup) {
+      body.name = $('name').value.trim(); body.handle = $('handle').value.trim();
+      if (!body.name || !body.handle) throw new Error('Fill in every field.');
+    }
+    store.save(await api(signup ? '/auth/register' : '/auth/login', 'POST', body));
+    const next = param('next');
+    location.href = next && next.startsWith('/') ? next : '/';
+  } catch (err) { showError('error', err); }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Browse · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main>
+  <h1 id="title">Browse</h1>
+  <div class="tabs" id="tabs" style="margin-top:24px"></div>
+  <div class="row" id="genres" style="gap:8px;margin:16px 0 28px"></div>
+  <div class="grid" id="results"></div>
+</main>
+<script src="/app.js"></script>
+<script>
+renderHeader('');
+const q = param('q') || '', type = param('type') || '', genre = param('genre') || '';
+/** Link to this page with one filter changed. */
+function link(change) {
+  const p = new URLSearchParams({ q, type, genre, ...change });
+  [...p.keys()].forEach((k) => { if (!p.get(k)) p.delete(k); });
+  return '/browse.html' + (p.toString() ? '?' + p : '');
+}
+$('title').textContent = q ? `Results for “${q}”` : 'Browse';
+$('tabs').innerHTML = [['', 'All'], ['ORIGINAL', 'Novels'], ['FANFIC', 'Fan fiction']]
+  .map(([v, l]) => `<a class="tab ${type === v ? 'on' : ''}" style="display:flex;align-items:center" href="${link({ type: v })}">${l}</a>`).join('');
+(async () => {
+  try {
+    const params = new URLSearchParams({ q, type, genre });
+    [...params.keys()].forEach((k) => { if (!params.get(k)) params.delete(k); });
+    const [stories, genres] = await Promise.all([api('/stories?' + params), api('/genres')]);
+    $('genres').innerHTML = genres.map((g) => `<a class="chip ${g.name === genre ? 'on' : ''}" href="${link({ genre: g.name === genre ? '' : g.name })}">${esc(g.name)}</a>`).join('');
+    $('results').innerHTML = stories.length ? stories.map((s) => storyCard(s)).join('') : '<p class="muted">Nothing found.</p>';
+  } catch (e) {
+    $('results').innerHTML = `<p class="error">${esc(e.message)}</p>`;
+  }
+})();
+</script>
+</body>
+</html>

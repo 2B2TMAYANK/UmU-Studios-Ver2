@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Library · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main>
+  <div style="margin-bottom:28px"><h1>Library</h1><div class="muted" id="count">A red dot means a new chapter</div></div>
+  <div id="list"></div>
+</main>
+<script src="/app.js"></script>
+<script>
+renderHeader('library');
+async function load() {
+  if (!requireLogin()) return;
+  const items = await api('/library');
+  $('count').textContent = (items.length === 1 ? '1 story' : items.length + ' stories') + ' · a red dot means a new chapter';
+  $('list').innerHTML = items.length
+    ? '<div class="grid">' + items.map((i) => {
+        const s = i.story, cover = s.coverUrl ? ` style="background-image:url('${esc(s.coverUrl)}')"` : '';
+        return `<div><a href="/book.html?id=${s.id}"><div class="cover"${cover}>${s.coverUrl ? '' : 'Cover'}${i.hasUpdate ? '<span class="dot" role="img" aria-label="New chapter available"></span>' : ''}</div></a>
+          <div class="t" style="margin-top:10px;font-weight:500">${esc(s.title)}</div>
+          <div class="muted" style="font-size:14px">${i.lastReadChapter} / ${i.publishedChapters} read</div>
+          <div class="row" style="gap:8px;margin-top:8px">${i.continueNumber ? `<a class="btn small" href="/reader.html?id=${s.id}&n=${i.continueNumber}">${i.lastReadChapter ? 'Continue' : 'Start'}</a>` : ''}<button class="btn small" data-remove="${s.id}">Remove</button></div></div>`;
+      }).join('') + '</div>'
+    : '<div class="empty"><div class="big">Your library is empty</div><p class="muted">Add novels from their page and they will show up here.</p><a class="btn primary" href="/browse.html">Browse novels</a></div>';
+}
+$('list').onclick = async (e) => {
+  if (!e.target.dataset.remove) return;
+  await api('/library/' + e.target.dataset.remove, 'DELETE'); load();
+};
+load().catch((e) => { $('list').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

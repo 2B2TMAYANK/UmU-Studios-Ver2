@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Story · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main id="page"><p class="muted">Loading…</p></main>
+<script src="/app.js"></script>
+<script>
+renderHeader('');
+const id = param('id'), me = store.user;
+let story, chapters, reviews, entry, myRating = 0;
+
+async function load() {
+  [story, chapters, reviews] = await Promise.all([api('/stories/' + id), api(`/stories/${id}/chapters`), api(`/stories/${id}/reviews`)]);
+  entry = null;
+  if (store.token) {
+    const lib = await api('/library').catch(() => []);
+    entry = lib.find((i) => String(i.story.id) === String(id)) || null;
+  }
+  document.title = story.title + ' · UmuStudios';
+  draw();
+}
+
+function draw() {
+  const owner = me && me.id === story.author.id;
+  const mine = me && reviews.reviews.find((r) => r.user.id === me.id);
+  const start = entry && entry.continueNumber ? entry.continueNumber : (chapters[0] && chapters[0].number);
+  const cover = story.coverUrl ? ` style="background-image:url('${esc(story.coverUrl)}')"` : '';
+  $('page').innerHTML = `
+  <section class="row" style="align-items:flex-start;gap:32px">
+    <div style="width:200px;flex:none"><div class="cover"${cover}>${story.coverUrl ? '' : 'Cover'}</div></div>
+    <div style="flex:1 1 320px;min-width:0">
+      <h1>${esc(story.title)}</h1>
+      <div class="muted" style="margin:8px 0 12px">by <a class="accent" href="/author.html?id=${story.author.id}">${esc(story.author.name)}</a> · ${typeLabel(story.type)}${story.fandom ? ' · ' + esc(story.fandom) : ''}</div>
+      <div class="row" style="gap:8px;margin-bottom:20px">${story.genres.map((g) => `<span class="pill-genre">${esc(g.name)}</span>`).join('')}</div>
+      <div class="stats" style="margin-bottom:24px">
+        <div><div class="k">Chapters</div><div class="v">${chapters.length}</div></div>
+        <div><div class="k">Views</div><div class="v">${story.views}</div></div>
+        <div><div class="k">Rating</div><div class="v">${reviews.average ? reviews.average.toFixed(1) + ' <span class="muted" style="font-size:14px">(' + reviews.count + ')</span>' : '—'}</div></div>
+      </div>
+      <div class="row">
+        ${start ? `<a class="btn primary" href="/reader.html?id=${id}&n=${start}">${entry && entry.lastReadChapter ? 'Continue reading' : 'Read now'}</a>` : '<span class="muted">No chapters published yet</span>'}
+        ${entry ? '<span class="muted">In your library</span><button class="btn" id="remove">Remove from library</button>' : '<button class="btn" id="add">Add to library</button>'}
+        ${owner ? `<a class="btn" href="/newstory.html?id=${id}">Edit story</a><a class="btn" href="/editor.html?story=${id}">+ New chapter</a>` : ''}
+      </div>
+      <div class="error hidden" id="lib-error" style="margin-top:12px"></div>
+    </div>
+  </section>
+  <section><h2>Synopsis</h2><p style="white-space:pre-wrap;margin:0">${esc(story.synopsis)}</p></section>
+  <section><h2>Chapters</h2>${chapters.length ? `<div class="panel">${chapters.map((c) =>
+    `<a class="list-row" style="justify-content:space-between" href="/reader.html?id=${id}&n=${c.number}"><span>Chapter ${c.number}: ${esc(c.title)}</span><span class="muted">${date(c.publishedAt)}</span></a>`).join('')}</div>` : '<p class="muted">No chapters yet.</p>'}</section>
+  <section><h2>Reviews</h2>${reviewForm(owner, mine)}<div id="review-list">${reviews.reviews.length ? reviews.reviews.map(reviewItem).join('') : '<p class="muted">No reviews yet.</p>'}</div></section>`;
+  wire(mine);
+}
+
+function reviewForm(owner, mine) {
+  if (!me) return '<p class="muted">Sign in to rate this story. <a class="accent" href="/login.html?next=' + encodeURIComponent(location.pathname + location.search) + '">Sign in</a></p>';
+  myRating = mine && mine.rating ? mine.rating : 0;
+  return `<form id="review-form" style="margin-bottom:24px;display:flex;flex-direction:column;gap:12px">
+    ${owner ? '<div class="lbl">Author’s note</div>' : `<div><div class="lbl">Rate this story</div><div class="stars" id="stars">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-label="${n} stars" class="${n <= myRating ? 'on' : ''}">★</button>`).join('')}</div></div>`}
+    <textarea id="review-text" rows="3" placeholder="${owner ? 'Write a note to your readers' : 'Write a short review (optional)'}">${esc(mine ? mine.text : '')}</textarea>
+    <div class="row between"><span class="muted" id="words">0 / 100 words</span>
+      <span class="row">${mine ? '<button type="button" class="btn danger small" id="review-delete">Delete</button>' : ''}<button type="submit" class="btn primary small">${mine ? 'Update' : 'Post'}</button></span></div>
+    <div class="error hidden" id="review-error"></div></form>`;
+}
+
+function reviewItem(r) {
+  return `<article class="item"><div class="row" style="gap:10px;margin-bottom:4px"><a style="font-weight:600" href="/author.html?id=${r.user.id}">${esc(r.user.name)}</a>
+    ${r.byAuthor ? '<span class="badge">Author’s note</span>' : ''}${r.rating ? stars(r.rating) : ''}<span class="muted" style="font-size:14px">${date(r.createdAt)}</span></div>
+    ${r.text ? `<p style="margin:0;white-space:pre-wrap">${esc(r.text)}</p>` : ''}</article>`;
+}
+
+const wordCount = (t) => t.trim() ? t.trim().split(/\s+/).length : 0;
+
+function wire(mine) {
+  const tryLib = (fn) => async () => { try { await fn(); await load(); } catch (e) { showError('lib-error', e); } };
+  if ($('add')) $('add').onclick = () => { if (requireLogin()) tryLib(() => api('/library/' + id, 'PUT'))(); };
+  if ($('remove')) $('remove').onclick = tryLib(() => api('/library/' + id, 'DELETE'));
+  const form = $('review-form');
+  if (!form) return;
+  const text = $('review-text'), count = () => { $('words').textContent = wordCount(text.value) + ' / 100 words'; };
+  count(); text.oninput = count;
+  if ($('stars')) $('stars').onclick = (e) => {
+    const n = e.target.dataset && e.target.dataset.n;
+    if (!n) return;
+    myRating = Number(n);
+    [...$('stars').children].forEach((b) => b.classList.toggle('on', Number(b.dataset.n) <= myRating));
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault(); clearError('review-error');
+    try {
+      if (wordCount(text.value) > 100) throw new Error('Keep it to 100 words or fewer');
+      const owner = me.id === story.author.id;
+      if (!owner && !myRating) throw new Error('Pick a star rating first');
+      await api(`/stories/${id}/reviews/mine`, 'PUT', owner ? { text: text.value } : { rating: myRating, text: text.value });
+      await load();
+    } catch (err) { showError('review-error', err); }
+  };
+  if ($('review-delete')) $('review-delete').onclick = async () => { await api(`/stories/${id}/reviews/mine`, 'DELETE'); await load(); };
+}
+
+load().catch((e) => { $('page').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

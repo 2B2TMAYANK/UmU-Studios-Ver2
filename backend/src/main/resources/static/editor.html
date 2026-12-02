@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter editor · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main class="form" style="max-width:820px" id="page"><p class="muted">Loading…</p></main>
+<script src="/app.js"></script>
+<script>
+/** Writer pages: must be signed in as a writer. */
+function requireWriter() {
+  if (!requireLogin()) return false;
+  if (!isWriter()) {
+    $('page').innerHTML = '<div class="empty"><div class="big">Only writer accounts can publish</div><p class="muted">Your account is a reader account.</p><a class="btn primary" href="/">Back to home</a></div>';
+    return false;
+  }
+  return true;
+}
+
+renderHeader('create');
+const chapterId = param('id'), storyId = param('story');
+let chapter = null;
+
+function draw(storyTitle, back) {
+  const published = chapter && chapter.status === 'PUBLISHED';
+  $('page').innerHTML = `
+  <a class="accent" style="display:inline-flex;align-items:center;min-height:44px" href="${back}">← ${esc(storyTitle)}</a>
+  <div class="row between" style="margin:8px 0 24px"><h1 style="font-size:32px">${chapter ? 'Chapter ' + chapter.number : 'New chapter'}</h1>${chapter ? `<span class="badge" style="background:${published ? 'var(--accent)' : 'var(--muted)'}">${published ? 'Published' : 'Draft'}</span>` : ''}</div>
+  <form id="form" class="col" novalidate>
+    <div><label class="lbl" for="title">Chapter title</label><input id="title" type="text" maxlength="150" value="${esc(chapter ? chapter.title : '')}"></div>
+    <div><label class="lbl" for="body">Chapter text</label><textarea id="body" rows="22" style="line-height:1.7">${esc(chapter ? chapter.body : '')}</textarea><div class="hint" id="count"></div></div>
+    <div class="error hidden" id="error" role="alert"></div><div class="muted hidden" id="saved" aria-live="polite">Saved.</div>
+    <div class="row"><button class="btn" type="submit" id="save">Save</button>
+      ${published ? '<button class="btn" type="button" id="unpublish">Unpublish</button>' : '<button class="btn primary" type="button" id="publish">Publish</button>'}
+      ${chapter ? '<button class="btn danger" type="button" id="delete">Delete</button>' : ''}</div>
+  </form>`;
+  const count = () => { $('count').textContent = ($('body').value.trim() ? $('body').value.trim().split(/\s+/).length : 0) + ' words'; };
+  count(); $('body').oninput = count;
+  $('form').onsubmit = (e) => { e.preventDefault(); save(); };
+  if ($('publish')) $('publish').onclick = () => act('publish');
+  if ($('unpublish')) $('unpublish').onclick = () => act('unpublish');
+  if ($('delete')) $('delete').onclick = remove;
+}
+
+/** Creates the chapter the first time, updates it after that. */
+async function save() {
+  clearError('error'); $('saved').classList.add('hidden');
+  const body = { title: $('title').value.trim(), body: $('body').value };
+  if (!body.title) { showError('error', new Error('A chapter needs a title.')); return false; }
+  try {
+    if (chapter) { chapter = await api('/write/chapters/' + chapter.id, 'PUT', body); }
+    else { chapter = await api(`/write/stories/${storyId}/chapters`, 'POST', body); history.replaceState(null, '', '/editor.html?id=' + chapter.id); }
+    draw(chapter.storyTitle, '/book.html?id=' + chapter.storyId);
+    $('saved').classList.remove('hidden');
+    return true;
+  } catch (err) { showError('error', err); return false; }
+}
+
+async function act(what) {
+  if (!(await save())) return;
+  try { chapter = await api(`/write/chapters/${chapter.id}/${what}`, 'POST'); draw(chapter.storyTitle, '/book.html?id=' + chapter.storyId); $('saved').textContent = what === 'publish' ? 'Published. Readers with this story in their library were notified.' : 'Unpublished.'; $('saved').classList.remove('hidden'); }
+  catch (err) { showError('error', err); }
+}
+
+async function remove() {
+  if (!confirm('Delete this chapter? This cannot be undone.')) return;
+  try { await api('/write/chapters/' + chapter.id, 'DELETE'); location.href = '/book.html?id=' + chapter.storyId; } catch (err) { showError('error', err); }
+}
+
+(async () => {
+  if (!requireWriter()) return;
+  if (chapterId) { chapter = await api('/write/chapters/' + chapterId); draw(chapter.storyTitle, '/book.html?id=' + chapter.storyId); }
+  else if (storyId) { const s = await api('/stories/' + storyId); draw(s.title, '/book.html?id=' + storyId); }
+  else location.href = '/write.html';
+})().catch((e) => { $('page').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profile · UmuStudios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="header"></header>
+<main class="narrow" id="page"></main>
+<script src="/app.js"></script>
+<script>
+renderHeader('profile');
+async function load() {
+  if (!store.token) {
+    $('page').innerHTML = '<div class="empty"><div class="big">You are signed out</div><p class="muted">Sign in to keep your library and get chapter alerts.</p><a class="btn primary" href="/login.html">Sign in</a></div>';
+    return;
+  }
+  const [u, inbox] = await Promise.all([api('/auth/me'), api('/notifications')]);
+  $('page').innerHTML = `
+  <section class="panel row" style="padding:24px;gap:24px;border-radius:16px">
+    <div class="avatar" aria-hidden="true">${esc(u.name.charAt(0).toUpperCase())}</div>
+    <div style="flex:1 1 200px;min-width:0"><h1 style="font-size:30px">${esc(u.name)}</h1><div class="muted">@${esc(u.handle)}</div></div>
+    <div class="row"><a class="btn small" href="/author.html?id=${u.id}">View public profile</a>${u.role === 'WRITER' ? '<a class="btn small" href="/write.html">Write</a>' : ''}</div>
+  </section>
+  <section>
+    <div class="row between"><h2 style="margin:0">Inbox</h2>${inbox.unread ? '<button class="link-btn" id="all">Mark all as read</button>' : ''}</div>
+    <div class="panel" style="margin-top:12px;overflow:hidden">${inbox.notifications.length ? inbox.notifications.map((n) =>
+      `<a class="list-row" href="/reader.html?id=${n.storyId}&n=${n.chapterNumber}" data-note="${n.id}"><span role="img" aria-label="${n.read ? 'Read' : 'Unread'}" style="width:10px;height:10px;flex:none;border-radius:50%;background:${n.read ? 'transparent' : 'var(--accent)'}"></span>
+        <span style="flex:1;min-width:0"><span style="display:block;font-weight:${n.read ? 400 : 600}">${esc(n.storyTitle)}</span><span class="muted" style="font-size:14px">Chapter ${n.chapterNumber}: ${esc(n.chapterTitle)} is out</span></span><span class="muted" style="font-size:14px">${date(n.createdAt)}</span></a>`).join('')
+      : '<div class="list-row muted">No notifications yet.</div>'}</div>
+  </section>
+  <button class="btn danger" id="out" style="width:100%;margin-top:32px">Sign out</button>`;
+  if ($('all')) $('all').onclick = async () => { await api('/notifications/read-all', 'POST'); load(); };
+  $('out').onclick = () => { store.clear(); location.href = '/'; };
+  $('page').onclick = (e) => {
+    const a = e.target.closest('[data-note]');
+    if (a) api(`/notifications/${a.dataset.note}/read`, 'POST').catch(() => {});
+  };
+}
+load().catch((e) => { $('page').innerHTML = `<p class="error">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>
