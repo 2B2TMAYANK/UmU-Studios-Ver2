@@ -1,26 +1,52 @@
 # UmU Studios
 
-A story-publishing site for novels and fan fiction. Spring Boot backend (REST API + JWT login), MySQL database (XAMPP), and a plain HTML/CSS/JavaScript website that the backend serves itself.
+A story-publishing platform for original novels and fan fiction. Writers create stories and publish chapters; readers browse, read, rate, review, comment and keep a library, and get an alert when a story they follow gets a new chapter.
+
+Minor project, BCA. Built with **Spring Boot**, **MySQL** and plain **HTML / CSS / JavaScript**.
+
+## Features
+
+- **Readers:** sign up, browse and search by type or genre, read chapters (adjustable text size), rate 1 to 5 stars with a short review (100 words max), comment under chapters, keep a library with reading progress, and get a red dot and an inbox alert when a new chapter is published.
+- **Writers:** create and edit stories (original or fan fiction, with genres), write chapters as drafts, publish or unpublish them, see a dashboard with views, chapters and how many libraries each story is in, and leave an author's note on their own story.
+- **Everyone:** public author pages, dark and light theme.
+- **Security:** passwords are stored as BCrypt hashes, login uses JWT tokens, and only a story's owner can change it.
+
+## Tech stack
+
+| Part | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript (no framework), served by Spring Boot |
+| Backend | Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA / Hibernate |
+| Database | MySQL (XAMPP) |
+| Tests | JUnit with an in-memory H2 database, 9 automated tests |
+
+## Where is what
 
 ```
 umu-studios-v2/
-  backend/    Spring Boot app: REST API (src/main/java) and the website (src/main/resources/static)
-  database/   SQL files: 01_schema.sql, then 02_sample_data.sql
+  database/                       SQL files: 01_schema.sql, then 02_sample_data.sql
+  backend/
+    src/main/java/com/umustudios/ BACKEND: controllers, services, repositories, security
+    src/main/resources/static/    FRONTEND: all pages, app.js, style.css, assets/avatar.jpg
+    src/main/resources/application.properties   database login, token secret
+    src/test/                     automated tests
 ```
+
+The frontend is not a separate app. Its files are in `backend/src/main/resources/static`, and Spring Boot serves them together with the API, so one command starts everything.
 
 ## Run it
 
 1. Open XAMPP and start **MySQL**.
-2. In phpMyAdmin, import `database/01_schema.sql`, then `database/02_sample_data.sql` (only once; the first one erases the database).
+2. In phpMyAdmin, import `database/01_schema.sql`, then `database/02_sample_data.sql` (only once; the first file erases the database).
 3. In PowerShell:
    ```
-   cd C:\Users\admin\umu-studios-v2\backend
+   cd umu-studios-v2\backend
    .\mvnw.cmd spring-boot:run
    ```
 4. Wait for `Started UmuStudiosApplication`, then open **http://localhost:8080** in the browser.
 5. Stop it with Ctrl+C, then `y`.
 
-Logins from the sample data: writer `mayank@umu.local` / `umu12345`, reader `reader@umu.local` / `reader12345`.
+Demo logins created by the sample data (for local use only): writer `mayank@umu.local` / `umu12345`, reader `reader@umu.local` / `reader12345`.
 
 Run the automatic tests (no MySQL needed): `.\mvnw.cmd test`
 
@@ -83,3 +109,10 @@ Errors always look like `{"error": "message"}`.
 ## Settings
 
 `backend/src/main/resources/application.properties` holds the database login, the token secret and the allowed frontend address.
+
+## Known limits
+
+- Cover images are a link, not an upload.
+- Profile bio and avatar cannot be edited yet.
+- Signing up creates a reader account; writer accounts are created by the site owner.
+- Runs locally. Hosting needs a Java host and a cloud MySQL database.
